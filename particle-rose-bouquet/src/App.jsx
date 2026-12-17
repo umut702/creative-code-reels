@@ -1,16 +1,15 @@
-import { useEffect, useState } from 'react'
+
+import { useEffect, useState, useRef } from 'react'
 import { Canvas } from '@react-three/fiber'
 import Scene from './Scene'
 
-/*
-  Portrait 1080×1920 stage, always rendered at exactly that resolution (scaled to fit the window).
-  No text on screen. Hidden keys:  E export MP4 (30 fps)   R restart   Space pause   F fullscreen
-  URL:  ?t=21 freeze at 21 s    ?q=0.5 particle density (1 = full)
-*/
 function useStage() {
   const calc = () => {
     let h = window.innerHeight, w = (h * 9) / 16
-    if (w > window.innerWidth) { w = window.innerWidth; h = (w * 16) / 9 }
+    if (w > window.innerWidth) {
+      w = window.innerWidth
+      h = (w * 16) / 9
+    }
     return { w: Math.floor(w), h: Math.floor(h), dpr: 1920 / Math.floor(h) }
   }
   const [s, set] = useState(calc)
@@ -30,13 +29,43 @@ export default function App() {
   const [paused, setPaused] = useState(false)
   const [exportReq, setExportReq] = useState(null)
   const [progress, setProgress] = useState(null)
+  const audioRef = useRef(null)
+  const [musicPlaying, setMusicPlaying] = useState(false)
+
+  const toggleMusic = async () => {
+    if (!audioRef.current) return
+    if (musicPlaying) {
+      audioRef.current.pause()
+      setMusicPlaying(false)
+    } else {
+      try {
+        await audioRef.current.play()
+        setMusicPlaying(true)
+      } catch {
+        setMusicPlaying(false)
+      }
+    }
+  }
 
   useEffect(() => {
     const on = (e) => {
-      if (e.code === 'Space') { e.preventDefault(); setPaused((p) => !p) }
-      else if (e.key === 'r' || e.key === 'R') { setPaused(false); setPlayId((n) => n + 1) }
-      else if (e.key === 'f' || e.key === 'F') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()
-      else if ((e.key === 'e' || e.key === 'E') && progress === null) { setProgress(0); setExportReq({ fps: q.has('xfps') ? Number(q.get('xfps')) : e.shiftKey ? 60 : 30, id: Date.now() }) }
+      if (e.code === 'Space') {
+        e.preventDefault()
+        setPaused((p) => !p)
+      } else if (e.key === 'r' || e.key === 'R') {
+        setPaused(false)
+        setPlayId((n) => n + 1)
+      } else if (e.key === 'f' || e.key === 'F') {
+        document.fullscreenElement
+          ? document.exitFullscreen()
+          : document.documentElement.requestFullscreen?.()
+      } else if ((e.key === 'e' || e.key === 'E') && progress === null) {
+        setProgress(0)
+        setExportReq({
+          fps: q.has('xfps') ? Number(q.get('xfps')) : e.shiftKey ? 60 : 30,
+          id: Date.now()
+        })
+      }
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
@@ -57,11 +86,54 @@ export default function App() {
             paused={paused}
             exportRequest={exportReq}
             onExportProgress={setProgress}
-            onStats={(s) => { window.__bouquetStats = s; console.info('[bouquet]', s.roses + s.foliage + s.dust, 'particles', s) }}
+            onStats={(s) => {
+              window.__bouquetStats = s
+              console.info('[bouquet]', s.roses + s.foliage + s.dust, 'particles', s)
+            }}
           />
         </Canvas>
       </div>
-      {progress !== null && <div className="progress" style={{ transform: `scaleX(${progress})` }} />}
+
+      {progress !== null && (
+        <div className="progress" style={{ transform: `scaleX(${progress})` }} />
+      )}
+
+      <audio ref={audioRef} src="/havin.mp3" loop preload="auto" />
+
+      <div style={{
+        position: 'fixed',
+        bottom: '7%',
+        left: 0,
+        width: '100%',
+        textAlign: 'center',
+        zIndex: 10,
+        pointerEvents: 'none'
+      }}>
+        <div style={{
+          color: '#fff',
+          fontSize: 'clamp(30px, 8vw, 48px)',
+          fontWeight: 'bold',
+          textShadow: '0 2px 15px #ff1744',
+          marginBottom: '18px'
+        }}>
+          Havin ❤️
+        </div>
+
+        <button
+          onClick={toggleMusic}
+          style={{
+            pointerEvents: 'auto',
+            border: '1px solid #ff8da1',
+            borderRadius: '30px',
+            padding: '13px 25px',
+            background: 'rgba(80, 0, 25, 0.85)',
+            color: 'white',
+            fontSize: '16px'
+          }}
+        >
+          {musicPlaying ? '⏸ Müziği durdur' : '🎵 Müziği başlat'}
+        </button>
+      </div>
     </div>
   )
 }
